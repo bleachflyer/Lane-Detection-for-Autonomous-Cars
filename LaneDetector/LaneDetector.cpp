@@ -24,6 +24,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 #include <string>
 #include <vector>
+#include <algorithm>
 #include "opencv2/opencv.hpp"
 #include "../include/LaneDetector.hpp"
 
@@ -104,17 +105,34 @@ cv::Mat LaneDetector::edgeDetector(cv::Mat img_noise) {
  *@return Binary image with only the desired edges being represented
  */
 cv::Mat LaneDetector::mask(cv::Mat img_edges) {
+  if (img_edges.empty()) {
+    return cv::Mat();
+  }
+
   cv::Mat output;
   cv::Mat mask = cv::Mat::zeros(img_edges.size(), img_edges.type());
-  cv::Point pts[4] = {
-      cv::Point(210, 720),
-      cv::Point(550, 450),
-      cv::Point(717, 450),
-      cv::Point(1280, 720)
+
+  const int width = img_edges.cols;
+  const int height = img_edges.rows;
+
+  // Build a trapezoidal ROI using relative coordinates so it scales to any
+  // camera resolution instead of being hardcoded for 1280x720.
+  auto clamp_x = [width](double x) {
+    return std::max(0, std::min(width - 1, static_cast<int>(x)));
+  };
+  auto clamp_y = [height](double y) {
+    return std::max(0, std::min(height - 1, static_cast<int>(y)));
+  };
+
+  const cv::Point pts[4] = {
+      cv::Point(clamp_x(0.10 * width), clamp_y(0.95 * height)),
+      cv::Point(clamp_x(0.43 * width), clamp_y(0.62 * height)),
+      cv::Point(clamp_x(0.57 * width), clamp_y(0.62 * height)),
+      cv::Point(clamp_x(0.95 * width), clamp_y(0.95 * height))
   };
 
   // Create a binary polygon mask
-  cv::fillConvexPoly(mask, pts, 4, cv::Scalar(255, 0, 0));
+  cv::fillConvexPoly(mask, pts, 4, cv::Scalar(255));
   // Multiply the edges image and the mask to get the output
   cv::bitwise_and(img_edges, mask, output);
 

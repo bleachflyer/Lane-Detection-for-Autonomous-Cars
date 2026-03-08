@@ -108,3 +108,22 @@ TEST(LaneTest, right_turn) {
 TEST(LaneTest, lane_not_detected) {
   EXPECT_EQ(testing_lanes(0, 1), -1);
 }
+
+/**
+ *@brief Test case to verify ROI mask scales correctly with non-1280x720 inputs.
+ */
+TEST(LaneTest, dynamic_roi_mask_scales_with_frame_size) {
+  LaneDetector lanedetector;
+  cv::Mat synthetic_edges = cv::Mat::ones(480, 640, CV_8UC1) * 255;
+  cv::Mat masked = lanedetector.mask(synthetic_edges);
+
+  ASSERT_EQ(masked.rows, synthetic_edges.rows);
+  ASSERT_EQ(masked.cols, synthetic_edges.cols);
+
+  // Top corners should be outside ROI.
+  EXPECT_EQ(masked.at<uchar>(0, 0), 0);
+  EXPECT_EQ(masked.at<uchar>(0, synthetic_edges.cols - 1), 0);
+
+  // Lower center should be inside ROI.
+  EXPECT_GT(masked.at<uchar>(synthetic_edges.rows - 10, synthetic_edges.cols / 2), 0);
+}
