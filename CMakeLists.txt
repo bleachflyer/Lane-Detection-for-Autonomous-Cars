@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.2.1)
-project (scratch)
+project(LaneDetection)
 
 # Add project cmake modules to path.
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR}/cmake)
@@ -11,7 +11,7 @@ if (COVERAGE)
     include(CodeCoverage)
     set(LCOV_REMOVE_EXTRA "'vendor/*'")
     setup_target_for_coverage(code_coverage test/lanes-test coverage)
-    set(COVERAGE_SRCS LaneDetector/demo.cpp LaneDetector/LaneDetector.cpp include/LaneDetector.hpp include/LaneDetector_test.hpp)
+    set(COVERAGE_SRCS LaneDetector/demo.cpp LaneDetector/LaneDetector.cpp include/LaneDetector.hpp)
 
     SET(CMAKE_CXX_FLAGS "-g -O0 -fprofile-arcs -ftest-coverage")
     SET(CMAKE_C_FLAGS "-g -O0 -fprofile-arcs -ftest-coverage")
@@ -23,6 +23,8 @@ endif()
 include(CMakeToolsHelpers OPTIONAL)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 14)
+
+enable_testing()
 
 add_subdirectory(LaneDetector)
 add_subdirectory(test)

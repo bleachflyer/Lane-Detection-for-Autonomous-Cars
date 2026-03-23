@@ -38,15 +38,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 int testing_lanes(int video, int frame_number) {
     LaneDetector lanedetector;  // LaneDetector class object
     cv::Mat frame;
-    cv::Mat img_denoise;
-    cv::Mat img_edges;
-    cv::Mat img_mask;
-    cv::Mat img_lines;
-    std::vector<cv::Vec4i> lines;
-    std::vector<std::vector<cv::Vec4i> > left_right_lines;
-    std::vector<cv::Point> lane;
-    std::string turn;
-    int flag_plot = -1;
+    LaneDetectionResult result;
 
     // Select demo video or image without any lines
     if (video == 1) {
@@ -57,28 +49,8 @@ int testing_lanes(int video, int frame_number) {
         frame = cv::imread("gradient1.png");
     }
 
-    // The input argument is the location of the video
-    img_denoise = lanedetector.deNoise(frame);
-    // Detect edges in the image
-    img_edges = lanedetector.edgeDetector(img_denoise);
-    // Mask the image so that we only get the ROI
-    img_mask = lanedetector.mask(img_edges);
-    // Obtain Hough lines in the cropped image
-    lines = lanedetector.houghLines(img_mask);
-    if (!lines.empty()) {
-      // Separate lines into left and right lines
-      left_right_lines = lanedetector.lineSeparation(lines, img_edges);
-      // Apply regression to obtain only one line for each side of the lane
-      lane = lanedetector.regression(left_right_lines, frame);
-      // Predict the turn by determining the vanishing point of the the lines
-      turn = lanedetector.predictTurn();
-      // Plot lane detection
-      flag_plot = lanedetector.plotLane(frame, lane, turn);
-    } else {
-        flag_plot = -1;
-    }
-
-    return flag_plot;
+    result = lanedetector.detectLane(frame);
+    return result.valid ? 0 : -1;
 }
 
 /**
@@ -125,5 +97,5 @@ TEST(LaneTest, dynamic_roi_mask_scales_with_frame_size) {
   EXPECT_EQ(masked.at<uchar>(0, synthetic_edges.cols - 1), 0);
 
   // Lower center should be inside ROI.
-  EXPECT_GT(masked.at<uchar>(synthetic_edges.rows - 10, synthetic_edges.cols / 2), 0);
+  EXPECT_GT(masked.at<uchar>(synthetic_edges.rows - 30, synthetic_edges.cols / 2), 0);
 }

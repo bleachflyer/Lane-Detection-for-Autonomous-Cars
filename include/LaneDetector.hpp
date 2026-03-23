@@ -29,6 +29,15 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "opencv2/opencv.hpp"
 
 /**
+ *@brief Output of a single-frame lane detection pass.
+ */
+struct LaneDetectionResult {
+  bool valid = false;
+  std::vector<cv::Point> lane;
+  std::string turn;
+};
+
+/**
  *@brief Definition of the LaneDetector class. It contains all the functions and variables depicted in the
  *@brief Activity diagram and UML Class diagram.
  *@brief It detects the lanes in an image if a highway and outputs the
@@ -53,5 +62,6 @@ class LaneDetector {
   std::vector<std::vector<cv::Vec4i> > lineSeparation(std::vector<cv::Vec4i> lines, cv::Mat img_edges);  // Sprt detected lines by their slope into right and left lines
   std::vector<cv::Point> regression(std::vector<std::vector<cv::Vec4i> > left_right_lines, cv::Mat inputImage);  // Get only one line for each side of the lane
   std::string predictTurn();  // Determine if the lane is turning or not by calculating the position of the vanishing point
-  int plotLane(cv::Mat inputImage, std::vector<cv::Point> lane, std::string turn);  // Plot the resultant lane and turn prediction in the frame.
+  LaneDetectionResult detectLane(cv::Mat inputImage);  // Run the full detection pipeline for one frame.
+  cv::Mat renderLane(cv::Mat inputImage, const LaneDetectionResult& result);  // Render a lane detection result onto a frame copy.
 };
