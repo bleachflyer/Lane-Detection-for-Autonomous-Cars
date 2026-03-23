@@ -173,6 +173,9 @@ std::vector<std::vector<cv::Vec4i> > LaneDetector::lineSeparation(std::vector<cv
   std::vector<cv::Vec4i> selected_lines;
   std::vector<cv::Vec4i> right_lines, left_lines;
 
+  right_flag = false;
+  left_flag = false;
+
   // Calculate the slope of all the detected lines
   for (auto i : lines) {
     ini = cv::Point(i[0], i[1]);
@@ -243,7 +246,7 @@ std::vector<cv::Point> LaneDetector::regression(std::vector<std::vector<cv::Vec4
 
     if (right_pts.size() > 0) {
       // The right line is formed here
-      cv::fitLine(right_pts, right_line, CV_DIST_L2, 0, 0.01, 0.01);
+      cv::fitLine(right_pts, right_line, cv::DIST_L2, 0, 0.01, 0.01);
       right_m = right_line[1] / right_line[0];
       right_b = cv::Point(right_line[2], right_line[3]);
     }
@@ -261,7 +264,7 @@ std::vector<cv::Point> LaneDetector::regression(std::vector<std::vector<cv::Vec4
 
     if (left_pts.size() > 0) {
       // The left line is formed here
-      cv::fitLine(left_pts, left_line, CV_DIST_L2, 0, 0.01, 0.01);
+      cv::fitLine(left_pts, left_line, cv::DIST_L2, 0, 0.01, 0.01);
       left_m = left_line[1] / left_line[0];
       left_b = cv::Point(left_line[2], left_line[3]);
     }
@@ -310,36 +313,85 @@ std::string LaneDetector::predictTurn() {
   return output;
 }
 
+/**
+ *@brief Run the full processing pipeline for one frame.
+ *@param inputImage is the original captured frame
+ *@return The detection result for the input frame
+ */
+LaneDetectionResult LaneDetector::detectLane(cv::Mat inputImage) {
+  LaneDetectionResult result;
+  cv::Mat img_denoise;
+  cv::Mat img_edges;
+  cv::Mat img_mask;
+  std::vector<cv::Vec4i> lines;
+  std::vector<std::vector<cv::Vec4i> > left_right_lines;
+
+  if (inputImage.empty()) {
+    return result;
+  }
+
+  img_denoise = deNoise(inputImage);
+  img_edges = edgeDetector(img_denoise);
+  img_mask = mask(img_edges);
+  lines = houghLines(img_mask);
+
+  if (lines.empty()) {
+    return result;
+  }
+
+  left_right_lines = lineSeparation(lines, img_edges);
+  if (!left_flag || !right_flag) {
+    return result;
+  }
+
+  result.lane = regression(left_right_lines, inputImage);
+  if (result.lane.size() != 4) {
+    result.lane.clear();
+    return result;
+  }
+
+  result.turn = predictTurn();
+  result.valid = !result.turn.empty();
+  if (!result.valid) {
+    result.lane.clear();
+  }
+
+  return result;
+}
+
 // PLOT RESULTS
 /**
- *@brief This function plots both sides of the lane, the turn prediction message and a transparent polygon that covers the area inside the lane boundaries
+ *@brief Render the lane, the turn prediction message and a transparent polygon that covers the area inside the lane boundaries.
  *@param inputImage is the original captured frame
- *@param lane is the vector containing the information of both lines
- *@param turn is the output string containing the turn information
- *@return The function returns a 0
+ *@param result contains the lane points and turn message
+ *@return Annotated image
  */
-int LaneDetector::plotLane(cv::Mat inputImage, std::vector<cv::Point> lane, std::string turn) {
+cv::Mat LaneDetector::renderLane(cv::Mat inputImage, const LaneDetectionResult& result) {
   std::vector<cv::Point> poly_points;
   cv::Mat output;
 
-  // Create the transparent polygon for a better visualization of the lane
+  if (inputImage.empty()) {
+    return output;
+  }
+
   inputImage.copyTo(output);
-  poly_points.push_back(lane[2]);
-  poly_points.push_back(lane[0]);
-  poly_points.push_back(lane[1]);
-  poly_points.push_back(lane[3]);
-  cv::fillConvexPoly(output, poly_points, cv::Scalar(0, 0, 255), CV_AA, 0);
-  cv::addWeighted(output, 0.3, inputImage, 1.0 - 0.3, 0, inputImage);
+  if (!result.valid || result.lane.size() != 4) {
+    return output;
+  }
+
+  // Create the transparent polygon for a better visualization of the lane
+  poly_points.push_back(result.lane[2]);
+  poly_points.push_back(result.lane[0]);
+  poly_points.push_back(result.lane[1]);
+  poly_points.push_back(result.lane[3]);
+  cv::fillConvexPoly(output, poly_points, cv::Scalar(0, 0, 255), cv::LINE_AA, 0);
+  cv::addWeighted(output, 0.3, inputImage, 1.0 - 0.3, 0, output);
 
   // Plot both lines of the lane boundary
-  cv::line(inputImage, lane[0], lane[1], cv::Scalar(0, 255, 255), 5, CV_AA);
-  cv::line(inputImage, lane[2], lane[3], cv::Scalar(0, 255, 255), 5, CV_AA);
+  cv::line(output, result.lane[0], result.lane[1], cv::Scalar(0, 255, 255), 5, cv::LINE_AA);
+  cv::line(output, result.lane[2], result.lane[3], cv::Scalar(0, 255, 255), 5, cv::LINE_AA);
 
   // Plot the turn message
-  cv::putText(inputImage, turn, cv::Point(50, 90), cv::FONT_HERSHEY_COMPLEX_SMALL, 3, cvScalar(0, 255, 0), 1, CV_AA);
-
-  // Show the final output image
-  cv::namedWindow("Lane", CV_WINDOW_AUTOSIZE);
-  cv::imshow("Lane", inputImage);
-  return 0;
+  cv::putText(output, result.turn, cv::Point(50, 90), cv::FONT_HERSHEY_COMPLEX_SMALL, 3, cv::Scalar(0, 255, 0), 1, cv::LINE_AA);
+  return output;
 }
